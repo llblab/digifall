@@ -7,6 +7,7 @@
   import Menu from "./Menu.svelte";
   import Options from "./Options.svelte";
   import Relays from "./Relays.svelte";
+  import Rules from "./Rules.svelte";
   import Wellcome from "./Wellcome.svelte";
 
   import { OVERLAYS, PHASES } from "./constants.js";
@@ -29,6 +30,7 @@
       OVERLAYS.leaderboard,
       OVERLAYS.options,
       OVERLAYS.relays,
+      OVERLAYS.rules,
     ].includes($overlayStore)
       ? OVERLAYS.menu
       : null;
@@ -120,6 +122,7 @@
     if (
       $overlayStore === OVERLAYS.options ||
       $overlayStore === OVERLAYS.leaderboard ||
+      $overlayStore === OVERLAYS.rules ||
       $overlayStore === OVERLAYS.gameOver
     ) {
       return overlayStore.set(OVERLAYS.menu);
@@ -205,6 +208,8 @@
       <Options bind:this={optionsComponent} />
     {:else if $overlayStore === OVERLAYS.relays}
       <Relays bind:this={relaysComponent} />
+    {:else if $overlayStore === OVERLAYS.rules}
+      <Rules />
     {:else if $overlayStore === OVERLAYS.wellcome}
       <Wellcome />
     {/if}

@@ -24,6 +24,7 @@ jobs:
       - run: npm run test:browser
       - run: npm run check
       - run: npm run build
+      - run: npm run test:neon:production
       - run: npm run validate-records -- nodes/leaderboard/data.json
       - run: node android/compute-version-code.mjs
       - run: node android/generate-release-notes.mjs

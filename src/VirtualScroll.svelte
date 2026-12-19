@@ -42,9 +42,23 @@
     scrollTop = event.target.scrollTop;
   }
 
+  // A jump requested before the rows are measured waits for the measurement
+  // (otherwise it would land at the top).
+  let pendingIndex = /** @type {number | null} */ (null);
+  $effect(() => {
+    if (!itemHeight || pendingIndex === null) return;
+    const index = pendingIndex;
+    pendingIndex = null;
+    scrollToIndex(index);
+  });
+
   /** @type {(index: number, smooth?: boolean) => void} */
   export function scrollToIndex(index, smooth = false) {
     if (index < 0 || index >= items.length) return;
+    if (!itemHeight) {
+      pendingIndex = index;
+      return;
+    }
     requestAnimationFrame(() => {
       rootElement?.scrollTo({
         top: index * itemHeight,

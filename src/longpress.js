@@ -1,3 +1,5 @@
+export const HOLD_MS = 400;
+
 /**
  * Owns one cancellable hold gesture, not game state or move execution.
  * The caller must cancel when its game/options context changes.
@@ -6,6 +8,7 @@ export function createLongpress(node, { onStart, onFire, onEnd }) {
   const document = node.ownerDocument;
   const window = document.defaultView;
   let timer = null;
+  let pressed = null;
   const preventNativeTouchAction = (event) => {
     if (
       event.cancelable &&
@@ -20,19 +23,31 @@ export function createLongpress(node, { onStart, onFire, onEnd }) {
     timer = null;
     onEnd(event);
   };
+  const fire = () => {
+    clearTimeout(timer);
+    timer = null;
+    onFire(pressed);
+  };
   const start = (event) => {
     preventNativeTouchAction(event);
     cancel(event);
     if (event.touches && event.touches.length !== 1) return;
     if (event.type === "mousedown" && event.button !== 0) return;
-    timer = setTimeout(() => {
-      timer = null;
-      onFire(event);
-    }, 400);
+    pressed = event;
+    timer = setTimeout(fire, HOLD_MS);
     onStart(event);
   };
   const stop = (event) => {
     preventNativeTouchAction(event);
+    // Browsers may run a queued release before an overdue timer (input events
+    // outrank timers under main-thread load): judge the hold by when it ended.
+    const released = event.type === "touchend" || event.type === "mouseup";
+    if (
+      timer !== null &&
+      released &&
+      event.timeStamp - pressed.timeStamp >= HOLD_MS
+    )
+      return fire();
     cancel(event);
   };
   const onVisibilityChange = (event) => {

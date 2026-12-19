@@ -10,12 +10,16 @@ import { webSockets } from "@libp2p/websockets";
 import { FsDatastore } from "datastore-fs";
 import { createLibp2p } from "libp2p";
 
-const store = new FsDatastore("./nodes/relay/peerstore");
+const LISTEN = process.env.DIGIFALL_RELAY_LISTEN || "/ip4/0.0.0.0/tcp/43210/ws";
+const PEERSTORE =
+  process.env.DIGIFALL_RELAY_PEERSTORE || "./nodes/relay/peerstore";
+
+const store = new FsDatastore(PEERSTORE);
 const privateKey = await loadOrCreateSelfKey(store);
 const relay = await createLibp2p({
   privateKey,
   addresses: {
-    listen: ["/ip4/0.0.0.0/tcp/43210/ws"],
+    listen: [LISTEN],
     // announce: ["/dns4/relay.digifall.app/tcp/443/wss"],
   },
   transports: [webSockets()],

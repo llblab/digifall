@@ -1,0 +1,872 @@
+/* Neon shell. Tokens (--digit-N, --cyan, --violet, --ink, --muted, --red,
+   --panel, --panel-deep, --well, --body) come from theme.js so the HTML layer and
+   the WebGL component kit share one palette. Spacing uses the same U grid:
+   --u is one logical unit of the cabinet (900 / 150) at its current size. */
+@font-face {
+  font-display: swap;
+  font-family: Stealth;
+  font-style: normal;
+  font-weight: 400;
+  src: url("/fonts/m8stealth1212.ttf") format("truetype");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: Stealth;
+  font-style: normal;
+  font-weight: 700;
+  src: url("/fonts/m8stealth1010.ttf") format("truetype");
+}
+
+:root {
+  --g: 6px;
+
+  background: #03060f;
+  color: var(--ink);
+  color-scheme: dark;
+  font-family: Stealth, ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  display: grid;
+  min-width: 0;
+  min-height: 100dvh;
+  margin: 0;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+
+button,
+a,
+input,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a {
+  touch-action: manipulation;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+}
+
+a {
+  color: var(--cyan);
+  text-underline-offset: 5px;
+}
+
+.neon-app {
+  /* One logical unit of the cabinet (900 / 150) at its rendered size. */
+  --u: calc(100cqw / 150);
+
+  position: relative;
+  width: min(100% - 12px, 640px, (100dvh - 12px) * 900 / 1344);
+  min-width: min(100%, 280px);
+  padding: max(var(--g), env(safe-area-inset-top)) 0
+    max(var(--g), env(safe-area-inset-bottom));
+  margin: auto;
+  container-type: inline-size;
+}
+
+.cabinet {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 900 / 1344;
+}
+
+/* One full-viewport WebGL surface: background, cabinet, bloom, particles. */
+.neon-canvas {
+  position: fixed;
+  z-index: -1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  pointer-events: none;
+}
+
+.panel-input,
+.board-input {
+  position: absolute;
+}
+
+.panel-input {
+  padding: 0;
+  border: 0;
+  border-radius: calc(3 * var(--u));
+  background: transparent;
+  color: transparent;
+}
+
+.panel-input:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.board-input {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.tile-input {
+  position: absolute;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: calc(3 * var(--u));
+  background: transparent;
+  color: transparent;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.tile-input:focus-visible {
+  outline-offset: -3px;
+}
+
+.tile-input[aria-disabled="true"] {
+  cursor: progress;
+}
+
+.sr-only {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  margin: -1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.graphics-message {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: calc(4 * var(--g));
+  border: 1px solid #28e8fa66;
+  border-radius: calc(3 * var(--g));
+  background: #071224f5;
+  inset: 22% 6%;
+  text-align: center;
+}
+
+.graphics-message strong {
+  color: var(--cyan);
+}
+
+.graphics-message p {
+  max-width: 30ch;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.graphics-message a {
+  padding: 12px;
+  font-size: 12px;
+}
+
+/* SCREENS: menus live inside the machine, on the game's own four sections
+   (title, score, board, energy), like the classic client. Nothing extra. */
+
+.machine-screen {
+  position: absolute;
+  z-index: 2;
+  top: max(var(--g), env(safe-area-inset-top));
+  left: 0;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  aspect-ratio: 900 / 1344;
+  background: transparent;
+  color: var(--ink);
+  font-size: calc(4 * var(--u));
+  letter-spacing: 0.12em;
+}
+
+.machine-screen > * {
+  position: absolute;
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+}
+
+.machine-screen .title {
+  padding: 0 calc(5 * var(--u));
+  color: var(--cyan);
+  font-size: calc(6 * var(--u));
+  font-weight: 400;
+  letter-spacing: 0.3em;
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-shadow:
+    0 0 calc(2 * var(--u)) #22e6ffa0,
+    0 0 1px #fff;
+}
+
+.machine-screen .title.brand {
+  /* The machine draws the one DIGIFALL title itself (same place and size in
+     play and in menus); this heading only names the screen for assistive
+     technology. */
+  color: transparent;
+  font-size: calc(5 * var(--u));
+  letter-spacing: 0.3em;
+  text-shadow: none;
+}
+
+.machine-screen .title.name {
+  text-transform: lowercase;
+}
+
+.machine-screen .rapid {
+  position: absolute;
+  top: calc(3 * var(--u));
+  left: calc(5 * var(--u));
+  color: var(--cyan);
+  font-size: calc(2.5 * var(--u));
+  letter-spacing: 0.2em;
+}
+
+.machine-screen .sub {
+  padding: 0 calc(5 * var(--u));
+  color: var(--muted);
+  font-size: calc(3 * var(--u));
+  gap: calc(2 * var(--u));
+  text-align: center;
+}
+
+.machine-screen .sub.score {
+  justify-content: space-between;
+  color: var(--ink);
+}
+
+/* The game-over result is a button (it cycles the records) that reads as text. */
+.machine-screen button.sub.score,
+.machine-screen button.sub.score:not(:disabled):hover,
+.machine-screen button.sub.score:focus-visible {
+  min-height: 0;
+  justify-content: space-between;
+  padding: 0 calc(5 * var(--u));
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: calc(3 * var(--u));
+  letter-spacing: inherit;
+}
+
+.machine-screen button.sub.score:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: -2px;
+}
+
+/* A new record wears the classic random colour (title and result). */
+.machine-screen .title.random,
+.machine-screen button.sub.score.random {
+  animation: neon-random 7s step-end infinite;
+}
+
+.machine-screen .sub.score strong {
+  font-size: calc(7 * var(--u));
+  font-weight: 700;
+}
+
+.machine-screen .body {
+  flex-direction: column;
+  justify-content: space-evenly;
+  padding: calc(6 * var(--u)) calc(9 * var(--u));
+  gap: calc(3 * var(--u));
+  text-align: center;
+}
+
+.machine-screen .body p {
+  margin: 0;
+  font-size: calc(3.5 * var(--u));
+  line-height: 1.7;
+}
+
+.machine-screen .foot {
+  padding: 0 calc(5 * var(--u));
+  gap: calc(3 * var(--u));
+}
+
+.machine-screen .foot.out {
+  color: var(--red);
+  font-size: calc(4 * var(--u));
+  font-weight: 700;
+  letter-spacing: 0.3em;
+}
+
+.machine-screen .foot.meta {
+  justify-content: space-between;
+  color: #4f6684;
+  font-size: calc(2.5 * var(--u));
+}
+
+.machine-screen .foot.meta a {
+  color: var(--muted);
+}
+
+.machine-screen button,
+.machine-screen .button {
+  display: flex;
+  width: 100%;
+  min-height: max(44px, calc(10 * var(--u)));
+  align-items: center;
+  justify-content: center;
+  padding: 0 calc(3 * var(--u));
+  border: 2px solid transparent;
+  border-radius: calc(2 * var(--u));
+  /* Lit glass, between a dark hole and a light pane (owner-tuned): the
+     world's accents tint the fill a little. */
+  background:
+    linear-gradient(
+        115deg,
+        color-mix(
+          in srgb,
+          var(--cyan) 13%,
+          color-mix(in srgb, var(--panel) 50%, var(--panel-deep))
+        ),
+        color-mix(
+          in srgb,
+          var(--violet) 11%,
+          color-mix(in srgb, var(--panel) 50%, var(--panel-deep))
+        )
+      )
+      padding-box,
+    linear-gradient(115deg, var(--cyan), var(--violet)) border-box;
+  box-shadow: 0 0 calc(2 * var(--u)) #22e6ff40;
+  color: color-mix(in srgb, var(--cyan) 72%, var(--ink));
+  font-size: calc(4 * var(--u));
+  letter-spacing: 0.25em;
+  text-decoration: none;
+  text-shadow: 0 0 calc(1.5 * var(--u)) #22e6ff90;
+  transition:
+    background 120ms ease,
+    color 120ms ease,
+    transform 120ms ease;
+}
+
+/* The classic inversion: focus and hover fill the button with light. */
+.machine-screen button:not(:disabled):hover,
+.machine-screen button:focus-visible,
+.machine-screen .button:hover,
+.machine-screen .button:focus-visible,
+.machine-screen button[aria-pressed="true"] {
+  background:
+    linear-gradient(115deg, var(--cyan), var(--violet)) padding-box,
+    linear-gradient(115deg, var(--cyan), var(--violet)) border-box;
+  color: var(--panel-deep);
+  outline: none;
+  text-shadow: none;
+}
+
+.machine-screen button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.machine-screen .row button {
+  font-size: calc(3.2 * var(--u));
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+
+.machine-screen .row {
+  display: grid;
+  width: 100%;
+  gap: calc(6 * var(--u));
+  grid-template-columns: 1fr 1fr;
+}
+
+.machine-screen input:not([type="checkbox"]),
+.machine-screen textarea {
+  width: 100%;
+  min-height: max(44px, calc(9 * var(--u)));
+  padding: calc(1.5 * var(--u)) calc(3 * var(--u));
+  border: 2px solid var(--cyan);
+  border-radius: calc(2 * var(--u));
+  background: var(--well);
+  box-shadow: inset 0 calc(var(--u)) calc(2 * var(--u)) #0009;
+  color: var(--ink);
+  font-size: calc(4 * var(--u));
+  font-style: italic;
+  text-align: center;
+  text-transform: lowercase;
+}
+
+.machine-screen textarea {
+  font-size: calc(2.2 * var(--u));
+  font-style: normal;
+  line-height: 1.4;
+  resize: none;
+  text-align: left;
+  text-transform: none;
+  word-break: break-all;
+}
+
+.machine-screen input::placeholder,
+.machine-screen textarea::placeholder {
+  color: #4f6684;
+  text-transform: uppercase;
+}
+
+.symbols {
+  height: 0;
+  color: var(--digit-2);
+  font-size: calc(2.5 * var(--u));
+  visibility: hidden;
+}
+
+.symbols.visible {
+  height: auto;
+  visibility: visible;
+}
+
+.machine-screen .options {
+  justify-content: center;
+  gap: calc(2.5 * var(--u));
+}
+
+.machine-screen .check {
+  display: flex;
+  width: 100%;
+  min-height: max(40px, calc(8 * var(--u)));
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  font-size: calc(3.5 * var(--u));
+}
+
+/* A neon switch in the machine's idiom: a framed track whose slanted knob
+   (an energy cell) slides over and lights up when the option is on. */
+.machine-screen .check input {
+  position: relative;
+  width: calc(7.5 * var(--u));
+  height: calc(3.75 * var(--u));
+  flex: 0 0 auto;
+  border: 1px solid color-mix(in srgb, var(--cyan) 40%, transparent);
+  border-radius: calc(0.75 * var(--u));
+  margin: 0;
+  appearance: none;
+  background: #050b18;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.machine-screen .check input::after {
+  position: absolute;
+  top: 50%;
+  left: calc(0.6 * var(--u));
+  width: calc(2.6 * var(--u));
+  height: calc(2.3 * var(--u));
+  border-radius: 2px;
+  background: var(--muted);
+  content: "";
+  opacity: 0.55;
+  transform: translateY(-50%) skewX(-12deg);
+  transition:
+    left 160ms ease,
+    background 160ms ease,
+    box-shadow 160ms ease,
+    opacity 160ms ease;
+}
+
+.machine-screen .check input:checked {
+  border-color: var(--cyan);
+  background: color-mix(in srgb, var(--cyan) 16%, #050b18);
+  box-shadow: 0 0 calc(1.5 * var(--u))
+    color-mix(in srgb, var(--cyan) 40%, transparent);
+}
+
+.machine-screen .check input:checked::after {
+  left: calc(100% - 3.2 * var(--u));
+  background: var(--cyan);
+  box-shadow: 0 0 var(--u) var(--cyan);
+  opacity: 1;
+}
+
+.machine-screen .check input:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+}
+
+.machine-screen .suboption {
+  width: auto;
+  align-self: flex-start;
+}
+
+/* Leaderboard mode switch, as in the classic client: one button, the two words
+   trade places around "high > <"; the active one is white and moves inward. */
+.machine-screen .types {
+  position: absolute;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 calc(12 * var(--u)) 0 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: calc(5 * var(--u));
+  gap: calc(0.8 * var(--u));
+}
+
+.machine-screen button.types:not(:disabled):hover,
+.machine-screen button.types:focus-visible {
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  outline: none;
+}
+
+.machine-screen .types .type {
+  color: var(--muted);
+  opacity: 0.45;
+  text-shadow: none;
+  transition:
+    color 200ms ease-in-out,
+    opacity 200ms ease-in-out,
+    transform 200ms ease-in-out;
+}
+
+.machine-screen .types .type.active {
+  color: #fff;
+  opacity: 1;
+  text-shadow: 0 0 calc(2 * var(--u)) #22e6ffa0;
+}
+
+.machine-screen .types .type:first-of-type {
+  transform: translateY(calc(-1 * var(--u)));
+}
+
+.machine-screen .types .type:first-of-type.active {
+  transform: translateY(calc(0.5 * var(--u)));
+}
+
+.machine-screen .types .type:last-of-type {
+  transform: translateY(var(--u));
+}
+
+.machine-screen .types .type:last-of-type.active {
+  transform: translateY(calc(-0.5 * var(--u)));
+}
+
+.machine-screen .types .high {
+  position: absolute;
+  top: 50%;
+  left: calc(32 * var(--u));
+  color: var(--cyan);
+  font-size: calc(3.6 * var(--u));
+  transform: translateY(-50%);
+  white-space: pre;
+}
+
+.machine-screen .types .high i {
+  display: inline-block;
+  width: calc(6 * var(--u));
+}
+
+.machine-screen .pages {
+  justify-content: space-between;
+  gap: calc(var(--u));
+}
+
+.machine-screen .page {
+  min-height: calc(7 * var(--u));
+  padding: 0;
+  border-radius: calc(1.5 * var(--u));
+  background:
+    linear-gradient(var(--panel-deep), var(--panel-deep)) padding-box,
+    linear-gradient(var(--digit), var(--digit)) border-box;
+  color: var(--digit);
+  font-size: calc(3.5 * var(--u));
+  font-weight: 700;
+  letter-spacing: 0;
+  text-shadow: 0 0 calc(var(--u)) var(--digit);
+}
+
+.machine-screen .page[aria-pressed="true"] {
+  background: var(--digit);
+  color: var(--panel-deep);
+}
+
+/* The list: all 1000 places scroll as one (virtualized); fixed row height. */
+.machine-screen .board-list {
+  justify-content: stretch;
+  padding: calc(3 * var(--u)) calc(2 * var(--u)) calc(3 * var(--u))
+    calc(4 * var(--u));
+}
+
+.board-list .virtual-scroll {
+  overflow: hidden auto;
+  width: 100%;
+  height: 100%;
+  overscroll-behavior: contain;
+  text-align: left;
+}
+
+/* Firefox has no ::-webkit-scrollbar; in Chromium/Safari the standard
+   properties would override the custom bar below, so they apply only here. */
+@supports not selector(::-webkit-scrollbar) {
+  .board-list .virtual-scroll {
+    scrollbar-color: var(--cyan) transparent;
+    scrollbar-width: thin;
+  }
+}
+
+/* Scrollbar: a slim neon rail with a glowing, rounded thumb. */
+.board-list .virtual-scroll::-webkit-scrollbar {
+  width: calc(1.6 * var(--u));
+}
+
+.board-list .virtual-scroll::-webkit-scrollbar-track {
+  border-radius: calc(var(--u));
+  margin: calc(1 * var(--u)) 0;
+  background: linear-gradient(
+    90deg,
+    transparent 38%,
+    #1b2f4d 38% 62%,
+    transparent 62%
+  );
+}
+
+.board-list .virtual-scroll::-webkit-scrollbar-thumb {
+  border: calc(0.3 * var(--u)) solid transparent;
+  border-radius: calc(var(--u));
+  background: linear-gradient(var(--cyan), var(--violet)) padding-box;
+  box-shadow: 0 0 calc(1.5 * var(--u)) #22e6ff;
+}
+
+.board-list .virtual-scroll::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(#fff, var(--cyan)) padding-box;
+}
+
+/* Two-line rows, as in the classic client: the place (in its hundred's digit
+   colour) spans both lines; the name sits on top; below, a bar runs to the
+   record. In Neon the bar is the record's share of first place. */
+.board-list .row {
+  display: grid;
+  height: calc(12 * var(--u));
+  align-content: center;
+  border-bottom: 1px solid #16273f;
+  font-size: calc(3.5 * var(--u));
+  gap: calc(0.6 * var(--u)) calc(3 * var(--u));
+  grid-template:
+    "rank name name" auto
+    "rank bar value" auto / calc(14 * var(--u)) 1fr auto;
+}
+
+.board-list .row.empty {
+  opacity: 0.55;
+}
+
+.rank {
+  align-self: center;
+  color: var(--digit, var(--muted));
+  font-size: 1.25em;
+  font-weight: 700;
+  grid-area: rank;
+  text-shadow: 0 0 calc(var(--u)) var(--digit, transparent);
+}
+
+.record-name {
+  overflow: hidden;
+  grid-area: name;
+  line-height: 1;
+  text-overflow: ellipsis;
+  text-transform: lowercase;
+  white-space: nowrap;
+}
+
+.record-bar {
+  position: relative;
+  height: calc(1.6 * var(--u));
+  border-top: 2px solid color-mix(in srgb, var(--ink) 35%, transparent);
+  border-right: 2px solid color-mix(in srgb, var(--ink) 35%, transparent);
+  grid-area: bar;
+}
+
+.record-bar i {
+  position: absolute;
+  top: calc(0.4 * var(--u));
+  left: 0;
+  width: calc(var(--share, 0) * 100%);
+  height: calc(0.7 * var(--u));
+  border-radius: calc(0.35 * var(--u));
+  background: linear-gradient(90deg, var(--digit, var(--cyan)), var(--violet));
+  box-shadow: 0 0 calc(var(--u)) var(--digit, var(--cyan));
+}
+
+.board-list .row strong {
+  align-self: center;
+  font-weight: 700;
+  grid-area: value;
+  line-height: 1;
+  text-align: right;
+}
+
+/* The podium stands out, as in the classic client. */
+.board-list .row.first {
+  font-size: calc(3.5 * var(--u) * 1.18);
+}
+
+.board-list .row.second {
+  font-size: calc(3.5 * var(--u) * 1.12);
+}
+
+.board-list .row.third {
+  font-size: calc(3.5 * var(--u) * 1.06);
+}
+
+.board-list .row.self .record-name,
+.board-list .row.self strong,
+.board-list .row.self .record-bar {
+  border-color: currentcolor;
+  animation: neon-random 7s step-end infinite;
+}
+
+.board-list .row.self .record-bar i {
+  background: currentcolor;
+  box-shadow: 0 0 calc(var(--u)) currentcolor;
+}
+
+.machine-screen .page.you {
+  font-size: calc(2.4 * var(--u));
+  letter-spacing: 0.05em;
+}
+
+.empty-state {
+  color: var(--muted);
+}
+
+.machine-screen .seed {
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+
+.machine-screen .seed:hover,
+.machine-screen .seed:focus-visible {
+  color: var(--cyan);
+  outline: none;
+}
+
+.machine-screen .relays {
+  justify-content: flex-start;
+  overflow-y: auto;
+}
+
+.relay-list {
+  display: grid;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  gap: calc(2 * var(--u));
+  list-style: none;
+}
+
+.relay-list li {
+  display: flex;
+  align-items: center;
+  gap: calc(2 * var(--u));
+}
+
+.relay-list button {
+  width: max(44px, calc(9 * var(--u)));
+  flex-shrink: 0;
+}
+
+.machine-screen form {
+  display: grid;
+  width: 100%;
+  gap: calc(3 * var(--u));
+}
+
+.form-error {
+  color: #ff9aaf;
+  font-size: calc(2.5 * var(--u));
+}
+
+.machine-screen .rules {
+  display: grid;
+  justify-content: stretch;
+  padding: calc(4 * var(--u)) calc(6 * var(--u));
+  gap: calc(2.5 * var(--u));
+  list-style: none;
+  overflow-y: auto;
+  text-align: left;
+}
+
+.rules li {
+  padding-left: calc(2 * var(--u));
+  border-left: calc(0.75 * var(--u)) solid var(--digit);
+  color: color-mix(in srgb, var(--muted) 70%, var(--ink));
+  font-size: calc(2.8 * var(--u));
+  letter-spacing: 0.02em;
+  line-height: 1.55;
+  text-transform: none;
+}
+
+.rules strong {
+  display: block;
+  margin-bottom: calc(0.5 * var(--u));
+  color: var(--digit);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}

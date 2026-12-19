@@ -12,3 +12,4 @@ nodes/*/peerstore
 android/app-release-bundle.aab
 android/app-release-signed.apk
 service-account*.json
+nodes/ego/state

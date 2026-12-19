@@ -76,6 +76,7 @@ jobs:
       - run: npm run test:browser
       - run: npm run check
       - run: npm run build
+      - run: npm run test:neon:production
 
   release-notes:
     runs-on: ubuntu-latest

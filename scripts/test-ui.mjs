@@ -66,6 +66,13 @@ try {
   assert.deepEqual(errors, [], "Tab must not throw when opening the menu");
   await page.locator(".menu").waitFor();
   await page.keyboard.press("ArrowUp");
+  // Canonical shared menu (@digifall/client): …, options, rules, neon client.
+  assert.equal(
+    (await page.locator(".menu button.focus").textContent()).trim(),
+    "neon client",
+  );
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
   assert.equal(
     (await page.locator(".menu button.focus").textContent()).trim(),
     "options",
@@ -82,7 +89,7 @@ try {
   await page.keyboard.press("ArrowUp");
   assert.equal(
     (await page.locator(".menu button.focus").textContent()).trim(),
-    "options",
+    "neon client",
   );
   await page.keyboard.press("ArrowDown");
   assert.equal(
@@ -127,6 +134,47 @@ try {
   );
   assert.equal(await moves(), "");
   console.log("PASS: score types cycle with arrows, Enter, Space, and clicks");
+
+  // Energy gains within 0–100 show a colour-cycling ghost first; the bar and
+  // its number follow; spending shows at once.
+  await reset();
+  const energy = (value) =>
+    page.evaluate(async (next) => {
+      const { energyStore } = await import("/src/stores.js");
+      energyStore.set({ value: next, buffer: 0 });
+    }, value);
+  const bar = () =>
+    page.evaluate(() => {
+      const left = document.querySelector(".game .energy .left-bar");
+      const ghost = document.querySelector(".game .energy .ghost");
+      return {
+        flex: Number(getComputedStyle(left).flexGrow.toString()),
+        text: left.textContent.trim(),
+        ghost: ghost && { left: ghost.style.left, width: ghost.style.width },
+      };
+    });
+  await energy(50);
+  await page.waitForFunction(
+    () => !document.querySelector(".game .energy .ghost"),
+  );
+  for (const step of [56, 62, 70]) await energy(step);
+  const pending = await bar();
+  assert.deepEqual(pending.ghost, { left: "50%", width: "20%" }, "one ghost");
+  assert.equal(pending.text, "50", "the number waits for the ghost");
+  assert.ok(Math.abs(pending.flex - 0.5) < 1e-6, "the bar waits too");
+  await page.waitForFunction(
+    () => !document.querySelector(".game .energy .ghost"),
+  );
+  const settled = await bar();
+  assert.equal(settled.text, "70");
+  assert.ok(Math.abs(settled.flex - 0.7) < 1e-6);
+  await energy(60);
+  const spent = await bar();
+  assert.equal(spent.ghost, null, "spending has no ghost");
+  assert.equal(spent.text, "60", "and shows at once");
+  console.log(
+    "PASS: classic energy gains show a ghost before the bar; spending shows at once",
+  );
 
   await reset();
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowDown");

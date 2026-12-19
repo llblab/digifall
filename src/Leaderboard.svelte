@@ -1,4 +1,12 @@
 <script>
+  import {
+    getPlaceDigit,
+    LEADERBOARD_PAGES,
+    LEADERBOARD_STEP,
+    leaderboardPageAt,
+    leaderboardPageTarget,
+    leaderboardSelfTarget,
+  } from "@digifall/client";
   import { compare } from "@digifall/leaderboard";
   import { blur, fly } from "svelte/transition";
 
@@ -8,8 +16,7 @@
   import { leaderboardStores, throttle } from "./leaderboard.js";
   import { optionsStore, overlayStore } from "./stores.js";
 
-  const PAGE_SIZE = 100;
-  const PAGE_COUNTS = Math.ceil(MAX_RECORDS / PAGE_SIZE) + 1;
+  const PAGE_COUNTS = LEADERBOARD_PAGES;
 
   let page = $state(0);
   let type = $state(KEYS.highScore);
@@ -64,19 +71,26 @@
   export function prevPage(value) {
     if (value) {
       page = page < 1 ? PAGE_COUNTS - 1 : page - 1;
-      virtualScrollComponent.scrollToIndex(Math.max(page * PAGE_SIZE - 1, 0));
+      virtualScrollComponent.scrollToIndex(
+        leaderboardPageTarget(page, selfIndex, MAX_RECORDS),
+      );
       return page;
     }
-    scrollToIndexThrottled(Math.max(startIndex - 8, 0), true);
+    scrollToIndexThrottled(Math.max(startIndex - LEADERBOARD_STEP, 0), true);
   }
 
   export function nextPage(value) {
     if (value) {
       page = page < PAGE_COUNTS - 1 ? page + 1 : 0;
-      virtualScrollComponent.scrollToIndex(Math.max(page * PAGE_SIZE - 1, 0));
+      virtualScrollComponent.scrollToIndex(
+        leaderboardPageTarget(page, selfIndex, MAX_RECORDS),
+      );
       return page;
     }
-    scrollToIndexThrottled(Math.min(startIndex + 8, MAX_RECORDS - 1), true);
+    scrollToIndexThrottled(
+      Math.min(startIndex + LEADERBOARD_STEP, MAX_RECORDS - 1),
+      true,
+    );
   }
 
   function selectPage(event) {
@@ -85,13 +99,9 @@
       .find(({ dataset }) => dataset && dataset.index);
     if (item === undefined) return;
     page = Number(item.dataset.index);
-    const index =
-      page === 0
-        ? 0
-        : page === 10
-          ? MAX_RECORDS - 1
-          : item.dataset.index * 100 - 1;
-    virtualScrollComponent.scrollToIndex(index);
+    virtualScrollComponent.scrollToIndex(
+      leaderboardPageTarget(page, selfIndex, MAX_RECORDS),
+    );
   }
 
   function showMenu() {
@@ -99,22 +109,7 @@
   }
 
   function updatePage(endIndex) {
-    if (endIndex >= MAX_RECORDS - 2) return (page = 10);
-    return (page = getPlaceColor(endIndex));
-  }
-
-  function getPlaceColor(place) {
-    if (place > 0 && place < MAX_RECORDS * 0.1) return 0;
-    if (place >= 100 && place < MAX_RECORDS * 0.2) return 1;
-    if (place >= 200 && place < MAX_RECORDS * 0.3) return 2;
-    if (place >= 300 && place < MAX_RECORDS * 0.4) return 3;
-    if (place >= 400 && place < MAX_RECORDS * 0.5) return 4;
-    if (place >= 500 && place < MAX_RECORDS * 0.6) return 5;
-    if (place >= 600 && place < MAX_RECORDS * 0.7) return 6;
-    if (place >= 700 && place < MAX_RECORDS * 0.8) return 7;
-    if (place >= 800 && place < MAX_RECORDS * 0.9) return 8;
-    if (place >= 900 && place < MAX_RECORDS) return 9;
-    return 0;
+    return (page = leaderboardPageAt(endIndex, MAX_RECORDS));
   }
 
   function formatPlace(place) {
@@ -133,7 +128,7 @@
 
   function scrollToSelf() {
     virtualScrollComponent.scrollToIndex(
-      selfIndex === -1 ? MAX_RECORDS - 1 : Math.max(selfIndex - 7, 0),
+      leaderboardSelfTarget(selfIndex, MAX_RECORDS),
     );
   }
 </script>
@@ -205,7 +200,7 @@
           ]}
           {title}
         >
-          <div class="place" style:color="var(--color-{getPlaceColor(place)})">
+          <div class="place" style:color="var(--color-{getPlaceDigit(place)})">
             {formatPlace(place)}
           </div>
           <div class="player-name" class:self>

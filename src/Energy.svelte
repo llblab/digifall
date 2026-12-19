@@ -1,13 +1,54 @@
 <script>
+  import { onDestroy, untrack } from "svelte";
+
   import { PHASES } from "./constants.js";
   import { playLowEnergy } from "./sounds.js";
-  import { checkSound, energyStore, phaseStore } from "./stores.js";
+  import {
+    checkSound,
+    energyStore,
+    optionsStore,
+    phaseStore,
+  } from "./stores.js";
+
+  /** How long a gain shows as a ghost before the bar takes it in (ms). */
+  const GHOST_MS = 600;
 
   let { gameOver = false } = $props();
 
   let zeroFlipped = $state(false);
 
-  let value = $derived($energyStore.value);
+  // A gain within 0–100 first appears as a colour-cycling ghost segment
+  // between the old and the new value; the bar and its number follow once
+  // the ghost has been seen. Spending and overflow show at once, as before.
+  // `shown` is only ever written from the store's value (never read back in
+  // the same effect), so no reactive loop can form.
+  let shown = $state($energyStore.value);
+  let ghost = $state(null);
+  let ghostTimer = 0;
+
+  $effect(() => {
+    const next = $energyStore.value;
+    untrack(() => {
+      clearTimeout(ghostTimer);
+      const gain = next > shown && next <= 100;
+      if (!gain || $optionsStore.rapid) {
+        ghost = null;
+        shown = next;
+        return;
+      }
+      // The core raises energy in small steps: one ghost grows with them,
+      // and the bar takes it in once the steps have stopped.
+      ghost = { from: shown, to: next, fading: false };
+      ghostTimer = setTimeout(() => {
+        shown = next;
+        if (ghost) ghost = { ...ghost, fading: true };
+      }, GHOST_MS);
+    });
+  });
+
+  onDestroy(() => clearTimeout(ghostTimer));
+
+  let value = $derived(shown);
   let extra = $derived(value > 100);
   let warning = $derived(value < 20 && $phaseStore === PHASES.idle);
 
@@ -41,6 +82,18 @@
 </script>
 
 <div class="energy">
+  {#if ghost}
+    <div
+      class="ghost"
+      class:fading={ghost.fading}
+      style:left="{ghost.from}%"
+      style:width="{ghost.to - ghost.from}%"
+      aria-hidden="true"
+      onanimationend={(event) => {
+        if (event.animationName.endsWith("ghost-out")) ghost = null;
+      }}
+    ></div>
+  {/if}
   <div class="left-bar" class:warning style={leftBarStyle}>
     <span class="left-value" class:warning style={leftValueStyle}>
       {value}
@@ -162,6 +215,49 @@
 
     .warning {
       animation: flick 2s infinite;
+    }
+
+    .ghost {
+      position: absolute;
+      z-index: 2;
+      top: 0;
+      bottom: 0;
+      animation: ghost 600ms steps(1, end) infinite;
+      pointer-events: none;
+
+      &.fading {
+        animation:
+          ghost 600ms steps(1, end) infinite,
+          ghost-out 300ms ease-in forwards;
+      }
+    }
+  }
+
+  @keyframes ghost {
+    0% {
+      background-color: var(--color-1);
+    }
+
+    20% {
+      background-color: var(--color-3);
+    }
+
+    40% {
+      background-color: var(--color-5);
+    }
+
+    60% {
+      background-color: var(--color-7);
+    }
+
+    80% {
+      background-color: var(--color-8);
+    }
+  }
+
+  @keyframes ghost-out {
+    to {
+      opacity: 0;
     }
   }
 

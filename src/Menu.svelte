@@ -1,19 +1,34 @@
 <script lang="js">
   import { blur } from "svelte/transition";
 
+  import {
+    copyText,
+    formatSeed,
+    getMenuItems,
+    SOURCE_URL,
+  } from "@digifall/client";
+
   import Dialog from "./Dialog.svelte";
 
   import { version } from "../package.json";
-  import { KEYS, OVERLAYS, PHASES } from "./constants.js";
+  import { OVERLAYS, PHASES } from "./constants.js";
   import {
     optionsStore,
     overlayStore,
     phaseStore,
     resetGame,
+    seedStore,
   } from "./stores.js";
 
   let dialogComponent = $state(null);
   let dialogVisible = $state(false);
+  let copied = $state(false);
+
+  async function copySeed() {
+    if (!(await copyText(formatSeed($seedStore)))) return;
+    copied = true;
+    setTimeout(() => (copied = false), 1200);
+  }
 
   $effect(() => {
     if ($optionsStore.playerName !== "") return;
@@ -44,6 +59,25 @@
   function showOptions() {
     $overlayStore = OVERLAYS.options;
   }
+
+  let items = $derived(
+    getMenuItems({
+      phase: $phaseStore,
+      options: $optionsStore,
+      client: "classic",
+    }),
+  );
+
+  const actions = {
+    resume,
+    newGame: () =>
+      $phaseStore === PHASES.gameOver
+        ? startNewGame()
+        : dialogComponent?.open(),
+    leaderboard: showLeaderboard,
+    options: showOptions,
+    rules: () => ($overlayStore = OVERLAYS.rules),
+  };
 </script>
 
 {#if !dialogVisible}
@@ -57,23 +91,30 @@
     <div class="section-2"></div>
     <div class="section-3">
       <div class="col">
-        {#if $phaseStore === PHASES.gameOver}
-          <button onclick={startNewGame}>new game</button>
-        {:else}
-          <button onclick={resume}>resume</button>
-          <button onclick={dialogComponent?.open}>new game</button>
-        {/if}
-        {#if $optionsStore[KEYS.leaderboard]}
-          <button onclick={showLeaderboard}>p2p leaderboard</button>
-        {/if}
-        <button onclick={showOptions}>options</button>
+        {#each items as item (item.id)}
+          {#if item.href}
+            <button onclick={() => (location.href = item.href)}
+              >{item.label}</button
+            >
+          {:else}
+            <button onclick={actions[item.id]}>{item.label}</button>
+          {/if}
+        {/each}
       </div>
     </div>
     <div class="section-4"></div>
   </div>
+  <!-- Not a focus target: arrow-key menu navigation visits only the buttons. -->
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <span
+    class="seed"
+    title={copied ? "copied" : "[copy seed]"}
+    onclick={copySeed}
+    in:blur|global>{copied ? "copied" : formatSeed($seedStore)}</span
+  >
   <span class="version" in:blur|global>{version}</span>
   <a
-    href="https://github.com/llblab/digifall"
+    href={SOURCE_URL}
     class="github-corner"
     aria-label="View source on GitHub"
     in:blur|global
@@ -121,6 +162,17 @@
 
   .github-corner:hover .octo-arm {
     animation: octocat-wave 560ms ease-in-out;
+  }
+
+  .seed {
+    position: absolute;
+    bottom: 2rem;
+    left: 2rem;
+    color: var(--color-0);
+    cursor: pointer;
+    font-size: 2.5rem;
+    font-weight: bold;
+    letter-spacing: 0.5rem;
   }
 
   .version {

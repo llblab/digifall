@@ -1,7 +1,7 @@
 import { DEFAULT_RELAYS } from "@digifall/leaderboard";
 import { derived, get, writable } from "svelte/store";
 
-import { INITIAL_VALUES, KEYS } from "./constants.js";
+import { createInitialRecords, INITIAL_VALUES, KEYS } from "./constants.js";
 import {
   checkRapid as coreCheckRapid,
   checkSound as coreCheckSound,
@@ -54,7 +54,7 @@ export const plusIndexStore = createStore(INITIAL_VALUES.plusIndex);
 
 export const recordsStore = createLocalStorageStore(
   KEYS.records,
-  INITIAL_VALUES.records,
+  createInitialRecords(),
 );
 
 export const scoreStore = createStore(INITIAL_VALUES.score);

@@ -1,10 +1,12 @@
 <script>
   import { blur, fly } from "svelte/transition";
 
+  import { isOptionEnabled } from "@digifall/client";
+
   import Dialog from "./Dialog.svelte";
   import PlayerName from "./PlayerName.svelte";
 
-  import { INITIAL_VALUES, OVERLAYS } from "./constants.js";
+  import { createInitialRecords, OVERLAYS } from "./constants.js";
   import {
     optionsStore,
     overlayStore,
@@ -24,7 +26,7 @@
 
   function accept() {
     dialogComponent.close();
-    $recordsStore = INITIAL_VALUES.records;
+    $recordsStore = createInitialRecords();
     resetGame(playerName);
   }
 
@@ -79,6 +81,37 @@
           title="making sounds {$optionsStore.sound ? 'enabled' : 'disabled'}"
           tabindex="0"
           role="button">sound effects</label
+        >
+        <input
+          type="checkbox"
+          id="music"
+          checked={isOptionEnabled($optionsStore, "music")}
+          onclick={() =>
+            ($optionsStore = {
+              ...$optionsStore,
+              music: !isOptionEnabled($optionsStore, "music"),
+            })}
+        />
+        <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
+        <label
+          for="music"
+          title="afterlight {isOptionEnabled($optionsStore, 'music')
+            ? 'playing'
+            : 'silent'}"
+          tabindex="0"
+          role="button">music</label
+        >
+        <input
+          type="checkbox"
+          id="cluster"
+          bind:checked={$optionsStore.cluster}
+        />
+        <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
+        <label
+          for="cluster"
+          title="cluster hints {$optionsStore.cluster ? 'enabled' : 'disabled'}"
+          tabindex="0"
+          role="button">cluster hints</label
         >
         <input
           type="checkbox"
@@ -149,6 +182,8 @@
   }
 
   input[type="checkbox"] + label {
+    margin-top: 2rem;
+    margin-bottom: 2rem;
     cursor: pointer;
     line-height: 6rem;
     text-indent: 0;

@@ -3,6 +3,7 @@
   "sourceExtensions": [".js", ".mjs", ".svelte"],
   "entrypoints": [
     "src/main.js",
+    "src/neon/main.js",
     "nodes/relay/relay.mjs",
     "nodes/leaderboard/leaderboard.mjs",
     "scripts/validate-records.mjs",
@@ -12,7 +13,8 @@
     "android/sync-twa-version.mjs"
   ],
   "importAliases": {
-    "@digifall/leaderboard": "packages/leaderboard/index.js"
+    "@digifall/leaderboard": "packages/leaderboard/index.js",
+    "@digifall/client": "packages/client/index.js"
   },
   "requireHeaders": false,
   "sharedBucketSeverity": "warn",
@@ -24,13 +26,19 @@
       "files": ["packages/leaderboard/**"]
     },
     {
+      "name": "client-contract",
+      "rank": 0,
+      "files": ["packages/client/**"]
+    },
+    {
       "name": "game-domain",
       "rank": 1,
       "files": [
         "src/core.js",
         "src/validation.js",
         "src/constants.js",
-        "src/persistence.js"
+        "src/persistence.js",
+        "src/seedground.js"
       ]
     },
     {
@@ -41,7 +49,12 @@
     {
       "name": "ui",
       "rank": 3,
-      "files": ["src/**/*.svelte", "src/longpress.js", "src/main.js"]
+      "files": [
+        "src/**/*.svelte",
+        "src/longpress.js",
+        "src/main.js",
+        "src/neon/**"
+      ]
     },
     {
       "name": "server-nodes",
@@ -62,6 +75,12 @@
       "message": "Shared leaderboard package must not import app/client code"
     },
     {
+      "from": "packages/client/**",
+      "to": "src/**",
+      "severity": "error",
+      "message": "Shared client contract must stay framework- and app-independent"
+    },
+    {
       "from": "src/core.js",
       "to": "src/**/*.svelte",
       "severity": "error",
@@ -78,6 +97,48 @@
       "to": "src/stores.js",
       "severity": "error",
       "message": "Generic persistence must not depend on app stores"
+    },
+    {
+      "from": "src/neon/scene.js",
+      "to": "src/core.js",
+      "severity": "error",
+      "message": "Neon rendering consumes snapshots; it never imports or advances the game"
+    },
+    {
+      "from": "src/neon/scene.js",
+      "to": "src/stores.js",
+      "severity": "error",
+      "message": "Neon rendering consumes snapshots; it never imports or advances the game"
+    },
+    {
+      "from": "src/neon/renderer.js",
+      "to": "src/core.js",
+      "severity": "error",
+      "message": "Neon rendering consumes snapshots; it never imports or advances the game"
+    },
+    {
+      "from": "src/neon/renderer.js",
+      "to": "src/stores.js",
+      "severity": "error",
+      "message": "Neon rendering consumes snapshots; it never imports or advances the game"
+    },
+    {
+      "from": "src/neon/scene.js",
+      "to": "src/neon/sounds.js",
+      "severity": "error",
+      "message": "The scene names its sound events through onSound; the client decides what plays"
+    },
+    {
+      "from": "src/neon/renderer.js",
+      "to": "src/neon/sounds.js",
+      "severity": "error",
+      "message": "The renderer forwards scene sound events; it never plays sound itself"
+    },
+    {
+      "from": "src/neon/tune.js",
+      "to": "src/**",
+      "severity": "error",
+      "message": "The world's tuning is pure: seed in, pitches out, no app imports"
     }
   ],
   "surfaceRules": [

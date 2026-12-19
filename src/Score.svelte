@@ -1,14 +1,15 @@
 <script>
+  import {
+    nextScoreType,
+    SCORE_LABELS,
+    SCORE_REVERT_MS,
+  } from "@digifall/client";
   import { blur as blurTransition } from "svelte/transition";
 
   import { KEYS, PHASES } from "./constants.js";
   import { phaseStore, recordsStore, scoreStore } from "./stores.js";
 
-  const TYPES = {
-    [KEYS.highCombo]: "hi-combo",
-    [KEYS.highScore]: "hi-score",
-    [KEYS.score]: "score",
-  };
+  const TYPES = SCORE_LABELS;
 
   let { newRecordHighCombo, newRecordHighScore, newRecord, overlaid } =
     $props();
@@ -60,22 +61,11 @@
   }
 
   function getNextType(type, reverse = false) {
-    if (newRecord)
-      return {
-        [KEYS.highScore]: newRecordHighCombo ? KEYS.highCombo : KEYS.highScore,
-        [KEYS.highCombo]: newRecordHighScore ? KEYS.highScore : KEYS.highCombo,
-      }[type];
-    if (reverse)
-      return {
-        [KEYS.score]: KEYS.highCombo,
-        [KEYS.highScore]: KEYS.score,
-        [KEYS.highCombo]: KEYS.highScore,
-      }[type];
-    return {
-      [KEYS.score]: KEYS.highScore,
-      [KEYS.highScore]: KEYS.highCombo,
-      [KEYS.highCombo]: KEYS.score,
-    }[type];
+    return nextScoreType(type, {
+      reverse,
+      newRecordHighScore: Boolean(newRecord && newRecordHighScore),
+      newRecordHighCombo: Boolean(newRecord && newRecordHighCombo),
+    });
   }
 
   function animateNewType() {
@@ -85,7 +75,7 @@
     timeoutId = setTimeout(() => {
       type = KEYS.score;
       visible = newRecord;
-    }, 3200);
+    }, SCORE_REVERT_MS);
   }
 </script>
 

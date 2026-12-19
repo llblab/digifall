@@ -48,6 +48,7 @@ export const OVERLAYS = Object.freeze({
   menu: "menu",
   options: "options",
   relays: "relays",
+  rules: "rules",
   wellcome: "wellcome",
 });
 
@@ -66,6 +67,20 @@ export const PHASES = Object.freeze({
 
 export const RECORD_TYPES = Object.freeze([KEYS.highCombo, KEYS.highScore]);
 
+export function createInitialRecords() {
+  return Object.fromEntries(
+    RECORD_TYPES.map((type) => [
+      type,
+      {
+        [KEYS.playerName]: "",
+        [KEYS.timestamp]: 0,
+        [KEYS.moves]: "",
+        [KEYS.value]: 0,
+      },
+    ]),
+  );
+}
+
 export const INITIAL_VALUES = Object.freeze({
   cards: [],
   energy: {
@@ -83,6 +98,7 @@ export const INITIAL_VALUES = Object.freeze({
     [KEYS.playerName]: "",
     [KEYS.leaderboard]: true,
     cluster: true,
+    music: true,
     rapid: false,
     sound: true,
   },
@@ -93,15 +109,7 @@ export const INITIAL_VALUES = Object.freeze({
   overlay: OVERLAYS.menu,
   phase: PHASES.initial,
   plusIndex: null,
-  [KEYS.records]: RECORD_TYPES.reduce((result, type) => {
-    result[type] = {
-      [KEYS.playerName]: "",
-      [KEYS.timestamp]: 0,
-      [KEYS.moves]: "",
-      [KEYS.value]: 0,
-    };
-    return result;
-  }, {}),
+  [KEYS.records]: createInitialRecords(),
   [KEYS.score]: {
     buffer: 0,
     value: 0,

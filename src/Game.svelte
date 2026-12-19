@@ -5,7 +5,7 @@
   import Score from "./Score.svelte";
 
   import { OVERLAYS } from "./constants.js";
-  import { getRandom } from "./core.js";
+  import { getSeedground } from "./seedground.js";
   import {
     combosStore,
     logStore,
@@ -81,30 +81,18 @@
     boardComponent.blur();
   }
 
-  function getSeedgroundStyle(random) {
-    if (!random) return;
-    const getNextRandom = () => (random = getRandom(random));
-    const getColor = (lightness = 13) => {
-      return `hsl(${getNextRandom() % 360},50%,${lightness}%)`;
-    };
-    const arr = [
-      2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67,
-      71, 73, 79, 83, 89, 97, 101, 103, 107, 109, 113, 127, 131, 137, 139, 149,
-    ];
-    let count = 4;
-    const sizes = [];
-    while (count--) {
-      const [size] = arr.splice(getNextRandom() % arr.length, 1);
-      sizes.push(size);
-    }
-    const [a, b, c, d] = sizes;
+  function getSeedgroundStyle(seed) {
+    const seedground = getSeedground(seed);
+    if (!seedground) return;
+    const [a, b, c, d] = seedground.sizes;
+    const [e, f, g, h] = seedground.hues.map((hue) => `hsl(${hue},50%,13%)`);
     return `
       background-color: var(--color-dark);
       background-image:
-        linear-gradient(90deg, ${getColor()} 50%, transparent 50%),
-        linear-gradient(90deg, ${getColor()} 50%, transparent 50%),
-        linear-gradient(90deg, transparent 50%, ${getColor()} 50%),
-        linear-gradient(90deg, transparent 50%, ${getColor()} 50%);
+        linear-gradient(90deg, ${e} 50%, transparent 50%),
+        linear-gradient(90deg, ${f} 50%, transparent 50%),
+        linear-gradient(90deg, transparent 50%, ${g} 50%),
+        linear-gradient(90deg, transparent 50%, ${h} 50%);
       background-size: ${a}rem, ${b}rem, ${c}rem, ${d}rem;`;
   }
 </script>

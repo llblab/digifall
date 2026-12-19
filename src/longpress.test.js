@@ -21,12 +21,15 @@ function setup(t) {
     onFire: record("fire"),
   });
   t.after(() => gesture.destroy());
-  const send = (target, type, fields = {}) => {
+  const send = (target, type, { timeStamp, ...fields } = {}) => {
     const event = Object.assign(new Event(type, { cancelable: true }), fields);
+    if (timeStamp !== undefined)
+      Object.defineProperty(event, "timeStamp", { value: timeStamp });
     target.dispatchEvent(event);
     return event;
   };
-  const start = () => send(node, "touchstart", { touches: [{}] });
+  const start = (fields) =>
+    send(node, "touchstart", { touches: [{}], ...fields });
   return { node, window, document, events, gesture, send, start };
 }
 
@@ -59,6 +62,38 @@ for (const type of ["touchend", "touchcancel", "mouseup", "blur", "pagehide"]) {
     );
   });
 }
+
+for (const [type, target] of [
+  ["touchend", "node"],
+  ["mouseup", "window"],
+]) {
+  test(`a ${type} released after 400 ms fires even before the late timer`, (t) => {
+    const context = setup(t);
+    const { events, send, start } = context;
+    const original = start({ timeStamp: 1000 });
+    t.mock.timers.tick(100);
+    send(context[target], type, { timeStamp: 1400 });
+    t.mock.timers.tick(1000);
+    assert.deepEqual(
+      events.map((e) => e.type),
+      ["longpressstart", "longpressfire"],
+    );
+    assert.equal(events[1].detail, original);
+  });
+}
+
+test("an early release or a late touchcancel still cancels", (t) => {
+  const { node, events, send, start } = setup(t);
+  start({ timeStamp: 1000 });
+  send(node, "touchend", { timeStamp: 1399 });
+  start({ timeStamp: 2000 });
+  send(node, "touchcancel", { timeStamp: 2500 });
+  t.mock.timers.tick(1000);
+  assert.deepEqual(
+    events.map((e) => e.type),
+    ["longpressstart", "longpressend", "longpressstart", "longpressend"],
+  );
+});
 
 test("touch default prevention stays on the game surface, not the window", (t) => {
   const { node, window, send, start } = setup(t);

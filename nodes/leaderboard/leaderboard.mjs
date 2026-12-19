@@ -24,7 +24,10 @@ import path from "node:path";
 
 const DEBUG = process.env.DEBUG === "true";
 const MAX_RECORDS = 1000;
-const PERSISTENCE_PATH = "./nodes/leaderboard/data.json";
+const PERSISTENCE_PATH =
+  process.env.DIGIFALL_LEADERBOARD_DATA || "./nodes/leaderboard/data.json";
+const PEERSTORE_PATH =
+  process.env.DIGIFALL_LEADERBOARD_PEERSTORE || "./nodes/leaderboard/peerstore";
 
 function parseRelaysFromEnv() {
   const envValue = process.env.DIGIFALL_RELAYS || process.env.DIGIFALL_RELAY;
@@ -208,7 +211,7 @@ async function restoreRelay() {
   });
 }
 
-const store = new FsDatastore("./nodes/leaderboard/peerstore");
+const store = new FsDatastore(PEERSTORE_PATH);
 const privateKey = await loadOrCreateSelfKey(store);
 
 libp2p = await createLibp2p({

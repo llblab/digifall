@@ -1,10 +1,14 @@
 <script>
+  import { createMusic, isOptionEnabled } from "@digifall/client";
+  import { onDestroy } from "svelte";
+
   import Game from "./Game.svelte";
   import Overlay from "./Overlay.svelte";
 
   import { OVERLAYS, PHASES, RELOAD_IN_SEC } from "./constants.js";
   import {
     energyStore,
+    optionsStore,
     overlayStore,
     phaseStore,
     seedStore,
@@ -14,6 +18,10 @@
   let overlayComponent = $state(null);
 
   let relayImportChecked = false;
+
+  const music = createMusic();
+  onDestroy(() => music.destroy());
+  $effect(() => music.setEnabled(isOptionEnabled($optionsStore, "music")));
 
   $effect(() => {
     if (RELOAD_IN_SEC > 0) {

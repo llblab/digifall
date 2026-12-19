@@ -38,6 +38,12 @@ Not a traditional game-as-product, but a protocol-as-game:
   - See: [getSeed()](src/core.js#L727-L739)
 - Record: Validated game result with type, moves sequence, playerName, timestamp, and value
   - See: [GameRecord typedef](src/validation.js), [RECORD_TYPES](src/constants.js#L60)
+- Client Contract: Framework-agnostic `@digifall/client` package defining what every client offers (menu, game-over actions, options, rules, score views, game-over/new-record semantics, leaderboard ranking, relay editing, identity rules, music)
+  - See: [@digifall/client](packages/client/index.js), [Client Features and Parity](docs/classic-features.md)
+- Neon Client: Alternative WebGL 2 implementation at `/neon/` and an effects research ground, on the same core, stores, saves, P2P protocol, and client contract as the classic client
+  - See: [Neon client guide](neon/README.md), [renderer](src/neon/renderer.js), [scene](src/neon/scene.js), [input surface](src/neon/NeonBoard.svelte)
+- Seedground: Seed-derived visual identity of a world (four prime periods, four hues); classic draws stripes, Neon builds a cached gradient mesh from the same data
+  - See: [getSeedground()](src/seedground.js), [neonSeedground()](src/neon/theme.js)
 - Relays Config: Atomically-managed relay state with active list and applied defaults tracking
   - See: [relaysStore](src/stores.js#L80-L85), [INITIAL_VALUES.relays](src/constants.js#L89-L93)
 - UniQueue: Priority heap + unique key map for leaderboard deduplication and sorting
@@ -50,6 +56,8 @@ Not a traditional game-as-product, but a protocol-as-game:
   - See: [nodes/relay/relay.mjs](nodes/relay/relay.mjs), [scripts/deploy-relay.sh](scripts/deploy-relay.sh)
 - Leaderboard Node: Headless server-side leaderboard peer with persistent storage
   - See: [nodes/leaderboard/leaderboard.mjs](nodes/leaderboard/leaderboard.mjs), [data.json](nodes/leaderboard/data.json)
+- Ego Peer: Self-hosted isolated local network (localhost relay + headless leaderboard peer) with gitignored state
+  - See: [nodes/ego/ego.mjs](nodes/ego/ego.mjs), `npm run ego`
 
 ## 3. Architectural Decisions
 
@@ -98,7 +106,10 @@ Not a traditional game-as-product, but a protocol-as-game:
   - `sounds.js`: Howler.js audio management
   - `constants.js`: Frozen configuration objects (CORE, KEYS, PHASES, etc.)
   - `*.svelte`: UI components (App, Game, Board, Card, overlays)
+- `/neon/`: Alternative client HTML entrypoint and human guide; `/src/neon/` owns its WebGL 2 renderer, scene, effects, accessible input, and dialogs
+- `/docs/classic-features.md`: Client feature inventory and classic ↔ Neon parity map
 - `/packages/`: Shared npm workspaces
+  - `client/`: Client contract shared by all presentations (no framework, no app imports)
   - `leaderboard/`: Shared P2P leaderboard protocol logic
     - `LeaderboardCore` class with queues, root hashes, handler factories
     - Protocol constants (`PROTOCOLS`), utilities (`compare`, `parseMessage`, `toMessage`)
@@ -186,7 +197,25 @@ Not a traditional game-as-product, but a protocol-as-game:
   - See: [checkRapid()](src/core.js#L138-L151)
 - Game Surface Owns Touch Gestures: Long-press gameplay zones must suppress browser-native selection/callout/scroll gestures at both CSS and event-listener boundaries
   - Rationale: Mobile Safari can otherwise treat a long tap as text selection or callout instead of the game action; touch listeners that call `preventDefault()` must not be passive
-  - Pattern: Scope native-gesture suppression to the board/card surface. `src/longpress.js` owns one cancellable gesture timer and AbortController-managed listeners; Board must clear hold state independently of rapid mode and invalidate it on game/mode/overlay changes. Preserve deterministic mechanics and cover state/DOM reuse with `npm run test:browser`
+  - Pattern: Scope native-gesture suppression to the board/card surface. `src/longpress.js` owns one cancellable gesture timer and AbortController-managed listeners, and judges a release by event timestamps (browsers may run input before an overdue timer); Board must clear hold state independently of rapid mode and invalidate it on game/mode/overlay changes. Preserve deterministic mechanics and cover state/DOM reuse with `npm run test:browser`
+- Alternative Renderer Boundary: Renderers consume state snapshots and phase timing; only composition roots initialize the shared core, and only guarded input writes moves
+  - Pattern: Keep WebGL resources, interpolation, context recovery, and logical hit-target coordinates under `src/neon/`; never fork mechanics, save formats, or validation for a visual client. Keep store-backed gates ahead of plain `game.ready` in reactive predicates so startup readiness cannot hide their dependencies
+- Client Parity Through the Contract: Features come from `@digifall/client`; clients differ only in rendering, UI idiom, style, and effects
+  - Rationale: The classic client is not legacy; parity is structural, so a feature added to the contract reaches every client. Ideas travel both ways and are adapted to each client's idiom (convergent evolution); client-specific accents are allowed if they remove no feature
+  - Pattern: Add menu/options/rules/game-over changes to the package first, then render them in both clients; update [the parity map](docs/classic-features.md) and both clients' browser tests together
+- Blocking vs Non-Blocking Animation: Only core phase timings (blink, match, fall, score drain) may gate play; every presentation effect is non-blocking
+  - Rationale: The move cycle is part of the deterministic protocol; effects are decoration over it. A flashing, flying, or typing effect must never delay the next legal move
+  - Pattern: Input gates read store state only (`phase === idle`, no pending `plusIndex`, no overlay, renderer available); effects may outlive their phase and keep running while the player moves
+- Neon Design Direction: Owner-voiced principles (layered cake of concepts, bonus progressions, meaning on several levels, diegetic UI, hidden pixel grid) are canonical in [Design Principles](docs/classic-features.md#12-design-principles-owner-direction-neon); record every new direction there before or with implementation. Neon sound is pre-rendered (Mega Drive style FM/PSG, `npm run sounds`) into one 120 BPM beat-grid map (`map.wav` + generated `sound-map.json`, never hand-edited) and varied at playback. Pitch and audio effects are code, not samples: pitched cues are scale degrees in the seed's key (`src/neon/tune.js`), and the scene steers one Web Audio bus through `key`/`mix` cues (`control()` in `src/neon/sounds.js`), which bypass the sound-effects option because the music passes the same bus
+- Neon Effect Layers: Material layer (cabinet, panels, board, cards; bloom and refraction apply; kept a step darker) vs holographic layer (numbers and all energy: meter contents, the bolts in full sections, value, lightning, streaks; composited after post, brighter, never colliding). The seed tints everything but the cards (`neonAccent()`); slit-scan has three depth layers (console finest, global, holograms widest)
+  - Pattern: Every animated offset snaps to the hidden card-pixel grid (1/8 tile); only card material comes apart in pixels (energy is lightning): a matched slab erodes as one body in the card shader and never leaves its outline (a remnant independent of the cards, so it outlives the blink phase); its white digits stand as bones, then turn into strong holograms (`holo: 2`) that home in on the energy value along an arc, each carrying its own value (the shown energy may lag the model: it rises on arrival, never exceeds the real value, and game logic reads only the model); cards are lit by the scene's one key lamp (`result.lamp`), which lights the board as a whole and never singles out a card; the seedground is the only smooth layer. Digit-specific effects stay inside the matched cluster; global responses (shockwave, seedground morph, shake, pulse) scale with match size, groups, chain, and position only. Hints live inside the machine (diegetic), never as page HUD. Bolts appear only inside full meter sections (one per move left), never as a unit sign; the body column's right line (`INK_LINE` in `src/neon/scene.js`) is shared by display totals, card digits, score, and energy value, aligned by ink (bearings measured per size in rendered frames). Fused tile quads overlap: each member paints only up to the middle of a fused gap, the SDF reach is capped (huge extents lose float precision and seam), and masks apply after derivatives, never as early returns
+- Effects on the GPU: new Neon effects are shaders from the start; JavaScript only assembles the frame. The particle engine keeps only small collision-free effects (charge streaks, landing dust, combo sparks); anything larger, such as match effects, is a shader (see [Design Principles](docs/classic-features.md#12-design-principles-owner-direction-neon))
+- Rendering Language Choice: Neon stays JavaScript + GLSL; Rust/WASM scene kernels were considered and dropped (2026-11-13: scene frames build in 0.2–0.7 ms on desktop and the owner confirmed smooth heavy frames on devices); reopen only if device profiling shows JS scene building is the bottleneck
+  - Rationale: The core must not fork (replay validation authority); per-frame CPU work is a few hundred instances; canvas-only UI frameworks would replace native dialogs, focus, and text input. The painter API (`state + time → instance buffer`) is the swap boundary if profiling ever justifies WASM
+- Multi-Client Route Ownership: `/neon`, `/neon/`, and `/neon/index.html` must select Neon online and offline, preserving client query parameters and fragments
+  - Pattern: Use MPA routing, never a classic-shell fallback for missing documents. Canonicalize the slashless directory in dev, preview, and the installed worker; static HTML does not vary by query. Retire old production workers only in dev without deleting browser data. Test cached-classic migration and the actual running URL, not only clean test contexts
+- Browser Regression Evidence: Use real pointer input for native focus-transfer behavior; synthetic events omit browser default actions
+  - Pattern: Keep `page.waitForFunction()` predicates synchronous; import modules with `page.evaluate()` before polling their live state, since a returned Promise can pass the truthiness check before its value is true. Give fixture-specific Vite servers private optimizer caches so tests cannot invalidate an active dev session
 - Move Encoding: Game actions serialized as base64-encoded integer arrays for compactness
   - Rationale: Reduces localStorage size and P2P bandwidth
   - See: [getBase64FromArray()](src/core.js#L103-L105)
@@ -227,6 +256,7 @@ Not a traditional game-as-product, but a protocol-as-game:
   - Rationale: highCombo is saved during combo resolution; idle/gameOver-only sync can strand a valid local best until the user beats it again
   - Pattern: Add record type on a copy, replay-validate and normalize the local value, then call `LeaderboardCore.handleRecord()`; its accepted-update callback owns persistence and peer sync
   - Async normalization: Record entries are replaced on updates; apply a replay correction only while the captured entry is still current, merging into the latest store state rather than restoring a pre-validation snapshot
+  - Replay baseline isolation: Use `createInitialRecords()` for live initialization and identity resets; never assign `INITIAL_VALUES.records` to a mutable live store, since replay validators must start from unmodified defaults
 
 ### Shared Package Principles
 
@@ -252,7 +282,7 @@ Not a traditional game-as-product, but a protocol-as-game:
 ## 7. Task Completion Protocol
 
 - Step 1: Verify architectural consistency (no non-deterministic operations in core.js)
-- Step 2: Execute quality validation: `npm run check` (svelte-check) and `npm run lint` (stylelint)
+- Step 2: Execute quality validation: `npm run check` (svelte-check), `npm test`, and `npm ls --all` (dependency graph must stay clean)
 - Step 3: Update affected Core Entities (section 2) if data structures changed
 - Step 4: Sync root context by responsibility:
   - `AGENTS.md`: durable rules, conventions, architecture, reusable constraints
